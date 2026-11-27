@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.1" />
+  <meta name="app-version" content="1.5.2" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1143,6 +1143,7 @@
           </p>
           <div class="panel__actions">
             <button class="btn btn--secondary" id="export-btn">Journal .json</button>
+            <button type="button" class="btn btn--secondary" id="auto-backup-btn">Auto Backup</button>
             <button class="btn btn--secondary" id="export-photos-btn">Photos .json</button>
             <button class="btn btn--secondary" id="export-xlsx-btn">Excel .xlsx</button>
           </div>
@@ -1228,6 +1229,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="./auto-backup.js"></script>
   <script>
   /* =========================================================
      Matcha Journal — single-file app logic
@@ -1237,7 +1239,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.1";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.2";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -1265,7 +1267,7 @@
         catch (e) { console.error(e); return []; }
       },
       save(entries, receipts = []) {
-        try { JournalInbox.saveData(localStorage, entries, receipts); return true; }
+        try { JournalInbox.saveData(localStorage, entries, receipts); autoBackup.capture(); return true; }
         catch (err) {
           console.error(err);
           toast("Storage is full — could not save. Try a smaller photo or export & prune.", { err: true, ms: 4200 });
@@ -1288,9 +1290,29 @@
     const NOTEBOOK_KEY = "matcha:notebook:v1";
     const notebookStore = {
       load() { try { return localStorage.getItem(NOTEBOOK_KEY) || ""; } catch (e) { return ""; } },
-      save(text) { localStorage.setItem(NOTEBOOK_KEY, String(text == null ? "" : text)); },
-      wipe() { localStorage.removeItem(NOTEBOOK_KEY); },
+      save(text) { localStorage.setItem(NOTEBOOK_KEY, String(text == null ? "" : text)); autoBackup.capture(); },
+      wipe() { localStorage.removeItem(NOTEBOOK_KEY); autoBackup.capture(); },
     };
+
+    const autoBackup = window.AutoBackup.create({
+      id: "matcha-journal", name: "Matcha Journal",
+      read: () => { const current=JournalInbox.readCollection(localStorage); return {entries:current.data, receipts:current.receipts, notebook:notebookStore.load()}; },
+      validate: raw => {
+        if (!raw || !Array.isArray(raw.entries) || !Array.isArray(raw.receipts) || typeof raw.notebook!=="string" ||
+            raw.entries.some(e=>!e || typeof e.id!=="string" || (!e.name&&!e.company) ||
+              (e.photo && (typeof e.photo!=="string" || !e.photo.startsWith("data:image/"))))) throw new Error("Invalid Matcha Journal recovery copy.");
+        return {entries:raw.entries,receipts:raw.receipts.map(JournalInbox.validateReceipt),notebook:raw.notebook};
+      },
+      apply: raw => {
+        const previous=localStorage.getItem(NOTEBOOK_KEY);
+        localStorage.setItem(NOTEBOOK_KEY,raw.notebook);
+        try { JournalInbox.saveData(localStorage,raw.entries,raw.receipts); }
+        catch (error) { if(previous===null)localStorage.removeItem(NOTEBOOK_KEY);else localStorage.setItem(NOTEBOOK_KEY,previous);throw error; }
+        router.go('settings');
+        return true;
+      }
+    });
+    document.getElementById("auto-backup-btn").onclick=()=>autoBackup.open();
 
     /* ---------- Utils ---------- */
     const uid = () => (crypto.randomUUID ? crypto.randomUUID() :

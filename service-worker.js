@@ -13,13 +13,14 @@
    ========================================================= */
 "use strict";
 
-const SW_VERSION = "1.5.1"; /* keep in step with app-version in index.html */
+const SW_VERSION = "1.5.2"; /* keep in step with app-version in index.html */
 const CACHE_NAME = "matcha-shell-v" + SW_VERSION;
 const FONT_CACHE = "matcha-fonts-v1";
 
 const SHELL = [
   "./",
   "./index.html",
+  "./auto-backup.js",
   "./assistant-inbox-core.js?v=1",
   "./assistant-inbox.js?v=1",
   "./assistant-inbox.css?v=1",
