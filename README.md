@@ -5,3 +5,17 @@
 Open **Auto Backup** in settings or notebook tools and choose a writable external folder on a supported browser. It keeps up to two distinct saved versions of journal entries, their attached photos, notebook notes and delivery receipts. Restore only after reviewing the confirmation. Existing manual backup options are unchanged.
 
 Automatic backup files are written only to the selected folder; the web app stores the folder permission, not copies. iPhone Safari and Home Screen web apps cannot write automatically to a chosen Files folder. Use the regular manual export and **Save to Files** instead. Keep your exported files private.
+
+## Checks
+
+Run `node --test tests/assistant-inbox.test.cjs tests/service-worker.test.cjs` for the delivery and offline-shell regressions.
+
+Browser checks use Playwright and a working Chromium executable. Set `PLAYWRIGHT_MODULE` if Playwright is outside Node's module search path, and `CHROMIUM_PATH` when using an existing browser. The checks serve local synthetic fixtures; they do not access a live journal or deploy anything:
+
+```sh
+for check in assistant-inbox-ui service-worker-ui manual-update-ui backup-compatibility-ui form-rating-ui; do
+  node "tests/$check.test.cjs" || exit 1
+done
+```
+
+These checks cover local Chromium behavior, including a mobile-size viewport. They do not establish physical iPhone or Home Screen app behavior.

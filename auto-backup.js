@@ -121,6 +121,8 @@
     }
     async function restore(item){
       try{
+        // The writer hashes the original serialized payload, before adapter normalization.
+        if(typeof item?.digest!=='string'||!/^[0-9a-f]{64}$/.test(item.digest)||await digest(item.data)!==item.digest)throw Error('This Auto Backup failed verification. Nothing was restored.');
         const data=unpack(item);
         if(!w.confirm('Restore '+name+' from this file? It may replace the data this backup covers.'))return;
         const ok=await apply(data);if(ok===false)throw Error('Restore did not complete successfully.');

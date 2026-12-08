@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.4" />
+  <meta name="app-version" content="1.5.5" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1239,7 +1239,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.4";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.5";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -1411,13 +1411,14 @@
       };
       const getVal = () => Number(container.dataset.value || 0);
 
-      container.addEventListener("click", (e) => {
+      // These elements survive view changes; replace handlers on each mount.
+      container.onclick = (e) => {
         const b = e.target.closest("button"); if (!b) return;
         const v = Number(b.dataset.value);
         const newVal = (getVal() === 1 && v === 1) ? 0 : v;
         setVal(newVal);
-      });
-      container.addEventListener("keydown", (e) => {
+      };
+      container.onkeydown = (e) => {
         if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key)) return;
         e.preventDefault();
         const step = e.shiftKey ? 0.25 : 1;
@@ -1425,18 +1426,18 @@
         if (e.key === "ArrowRight" || e.key === "ArrowUp")   v = Math.min(5, v + step);
         if (e.key === "ArrowLeft"  || e.key === "ArrowDown") v = Math.max(0, v - step);
         setVal(v);
-      });
+      };
 
       if (numEl) {
-        numEl.addEventListener("input", () => {
+        numEl.oninput = () => {
           // Allow empty (treat as 0); otherwise sync clamped value back to whisks.
           if (numEl.value === "") { setVal(0, { fromInput: true }); return; }
           setVal(numEl.value, { fromInput: true });
-        });
-        numEl.addEventListener("blur", () => {
+        };
+        numEl.onblur = () => {
           const v = cleanRating(numEl.value);
           numEl.value = v === 0 ? "" : formatRating(v);
-        });
+        };
       }
 
       setVal(initial);
@@ -2168,13 +2169,10 @@
     }
 
     /* ---------- Force update from GitHub ----------
-       Strategy (no service worker required):
-         1. fetch own URL with cache: 'no-store'
-         2. extract <meta name="app-version" content="X">
-         3. compare to APP_VERSION
-         4. on Force Update: location.replace(?_v=ts) cache-buster
-       Works on iOS home-screen PWAs because explicit no-store + query
-       parameter forces Safari to bypass its app cache. */
+       Check our HTML with no-store, compare its version, then refresh
+       only the exact worker registration for this app directory.
+       Keep healthy cached files and reload after successful activation.
+       Failed checks or installation leave the current app available. */
     function setupUpdates() {
       const statusEl = qs("#update-status");
       const setStatus = (msg, kind) => {
@@ -2206,32 +2204,50 @@
       };
 
       const forceUpdate = async () => {
-        setStatus("Clearing caches and reloading…");
+        setStatus("Updating this app and reloading…");
         try {
-          if ("caches" in window) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map(k => caches.delete(k)));
-          }
           if ("serviceWorker" in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(r => r.unregister()));
+            const scope = new URL("./", location.href).href;
+            const reg = await navigator.serviceWorker.getRegistration(scope);
+            // getRegistration can return a broader parent registration.
+            // Never update another app's worker or remove a healthy shell.
+            if (reg && reg.scope === scope) {
+              await reg.update();
+              const worker = reg.installing || reg.waiting;
+              if (worker && worker.state !== "activated") {
+                await new Promise((resolve, reject) => {
+                  const finish = (error) => {
+                    clearTimeout(timer);
+                    worker.removeEventListener("statechange", changed);
+                    error ? reject(error) : resolve();
+                  };
+                  const changed = () => {
+                    if (worker.state === "installed") worker.postMessage("skipWaiting");
+                    if (worker.state === "activated") finish();
+                    if (worker.state === "redundant") finish(new Error("The update could not be installed."));
+                  };
+                  const timer = setTimeout(() => finish(new Error("The update took too long.")), 20000);
+                  worker.addEventListener("statechange", changed);
+                  changed();
+                });
+              }
+            }
           }
-          setTimeout(() => {
-            const url = new URL(location.href);
-            url.searchParams.set("_v", Date.now().toString());
-            url.hash = "";
-            location.replace(url.toString());
-          }, 200);
+          const url = new URL(location.href);
+          url.searchParams.set("_v", Date.now().toString());
+          url.hash = "";
+          location.replace(url.toString());
         } catch (err) {
           console.error(err);
-          setStatus("Force update failed. Try reloading manually.", "err");
+          setStatus("Couldn't finish the update. Your offline copy is kept. Try again when connected.", "err");
         }
       };
 
       qs("#update-check-btn").addEventListener("click", checkForUpdate);
       qs("#force-update-btn").addEventListener("click", async () => {
         const res = await checkForUpdate();
-        if (res && res.same) {
+        if (!res) return;
+        if (res.same) {
           if (!confirm("Already on the latest. Force reload anyway?")) return;
         }
         forceUpdate();

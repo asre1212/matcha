@@ -9,11 +9,12 @@
      - Google Fonts: stale-while-revalidate runtime cache.
    The page can post "skipWaiting" to activate a new worker
    at once (index.html does this), and the in-app Force
-   Update button deletes all caches + unregisters us.
+   Update button updates only this registration and keeps
+   the healthy shell available until an update succeeds.
    ========================================================= */
 "use strict";
 
-const SW_VERSION = "1.5.4"; /* keep in step with app-version in index.html */
+const SW_VERSION = "1.5.5"; /* keep in step with app-version in index.html */
 const CACHE_NAME = "matcha-shell-v" + SW_VERSION;
 const FONT_CACHE = "matcha-fonts-v1";
 
