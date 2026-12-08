@@ -14,7 +14,7 @@
    ========================================================= */
 "use strict";
 
-const SW_VERSION = "1.5.5"; /* keep in step with app-version in index.html */
+const SW_VERSION = "1.5.6"; /* keep in step with app-version in index.html */
 const CACHE_NAME = "matcha-shell-v" + SW_VERSION;
 const FONT_CACHE = "matcha-fonts-v1";
 

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.5" />
+  <meta name="app-version" content="1.5.6" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1239,7 +1239,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.5";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.6";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -1395,6 +1395,8 @@
           const i = Number(b.dataset.value);
           b.classList.toggle("is-on", i <= lit);
           b.classList.remove("is-hot");
+          b.setAttribute("aria-checked", String(i === lit && v > 0));
+          b.tabIndex = i === Math.max(1, lit) ? 0 : -1;
         });
         if (caption) {
           if (v === 0) caption.textContent = intLabels[0];
@@ -1421,11 +1423,13 @@
       container.onkeydown = (e) => {
         if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key)) return;
         e.preventDefault();
+        if (e.key === " ") { e.target.closest("button")?.click(); return; }
         const step = e.shiftKey ? 0.25 : 1;
         let v = getVal();
         if (e.key === "ArrowRight" || e.key === "ArrowUp")   v = Math.min(5, v + step);
         if (e.key === "ArrowLeft"  || e.key === "ArrowDown") v = Math.max(0, v - step);
         setVal(v);
+        qs(`button[data-value="${Math.max(1, Math.round(v))}"]`, container)?.focus();
       };
 
       if (numEl) {

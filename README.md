@@ -8,14 +8,16 @@ Automatic backup files are written only to the selected folder; the web app stor
 
 ## Checks
 
-Run `node --test tests/assistant-inbox.test.cjs tests/service-worker.test.cjs` for the delivery and offline-shell regressions.
+Run `node --test tests/assistant-inbox.test.cjs tests/service-worker.test.cjs tests/auto-backup-folder.test.cjs` for the delivery, offline-shell and external-folder contracts.
 
 Browser checks use Playwright and a working Chromium executable. Set `PLAYWRIGHT_MODULE` if Playwright is outside Node's module search path, and `CHROMIUM_PATH` when using an existing browser. The checks serve local synthetic fixtures; they do not access a live journal or deploy anything:
 
 ```sh
-for check in assistant-inbox-ui service-worker-ui manual-update-ui backup-compatibility-ui form-rating-ui; do
+for check in assistant-inbox-ui service-worker-ui manual-update-ui backup-compatibility-ui form-rating-ui keyboard-dialog-ui ancestor-worker-ui external-folder-ui; do
   node "tests/$check.test.cjs" || exit 1
 done
 ```
 
 These checks cover local Chromium behavior, including a mobile-size viewport. They do not establish physical iPhone or Home Screen app behavior.
+
+External-folder tests use in-memory directory and permission-metadata doubles. The app browser test retains native Web Locks to check two tabs; these tests never select or write a real Files folder.
