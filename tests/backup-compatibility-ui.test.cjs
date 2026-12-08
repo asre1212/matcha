@@ -59,6 +59,7 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
   assert.equal(native.format,'core');assert.equal(native.entries[0].hasPhoto,true);assert.equal(native.entries[0].photo,undefined);assert.deepEqual(native.assistantReceipts,[receipt]);assert.equal(native.notebook,payload.notebook);
   const photos=JSON.parse(await downloaded('#export-photos-btn'));assert.equal(photos.photos[payload.entries[0].id],photo);
   const xlsx=await downloaded('#export-xlsx-btn');assert.equal(xlsx.readUInt32LE(0),0x04034b50);assert.ok(xlsx.includes(Buffer.from('Synthetic recovery matcha')));
+  if(process.env.QA_XLSX)fs.writeFileSync(process.env.QA_XLSX,xlsx);
   const importFile=object=>page.locator('#import-file').setInputFiles({name:'synthetic-native.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(object))});
   await importFile(native);await page.waitForFunction(()=>document.querySelector('#import-status').textContent.startsWith('Imported'));
   await importFile(photos);await page.waitForFunction(()=>document.querySelector('#import-status').textContent.startsWith('Attached'));

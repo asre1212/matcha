@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.6" />
+  <meta name="app-version" content="1.5.7" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1157,7 +1157,7 @@
           </div>
           <p class="panel__body">
             On a new iPhone? Pick your exported <code>.json</code> files one at a time —
-            journal first, then photos (either order works). Older single-file backups import fine too.
+            journal first, then photos. Older single-file backups import fine too.
           </p>
           <div class="panel__actions">
             <label class="btn btn--secondary">
@@ -1239,7 +1239,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.6";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.7";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -1294,6 +1294,39 @@
       wipe() { localStorage.removeItem(NOTEBOOK_KEY); autoBackup.capture(); },
     };
 
+    // Native imports and automatic recovery use the same local write boundary.
+    // Restore both original raw values on a save failure; publish no partial backup.
+    function saveRecoveredJournal(entries, receipts, notebook) {
+      const validReceipts = receipts.map(JournalInbox.validateReceipt);
+      const previousNotebook = localStorage.getItem(NOTEBOOK_KEY);
+      const previousJournal = localStorage.getItem(STORAGE_KEY);
+      try {
+        if (notebook !== undefined && notebook !== previousNotebook) {
+          localStorage.setItem(NOTEBOOK_KEY, notebook);
+          if (localStorage.getItem(NOTEBOOK_KEY) !== notebook) throw new Error("Could not verify notebook save.");
+        }
+        JournalInbox.saveData(localStorage, entries, validReceipts);
+      } catch (cause) {
+        let recoveryFailed = false;
+        // Restore the notebook first to release any space needed by the old journal.
+        for (const [key, value] of [[NOTEBOOK_KEY, previousNotebook], [STORAGE_KEY, previousJournal]]) {
+          try {
+            if (localStorage.getItem(key) !== value) {
+              if (value === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, value);
+            }
+            if (localStorage.getItem(key) !== value) throw new Error("Could not verify recovery.");
+          } catch { recoveryFailed = true; }
+        }
+        const error = new Error(recoveryFailed
+          ? "Storage recovery could not complete. Keep your backup and reload before trying again."
+          : "Storage could not save the recovery copy. Your previous journal is unchanged.");
+        error.code = recoveryFailed ? "RECOVERY_ROLLBACK_FAILED" : "RECOVERY_SAVE_FAILED";
+        error.cause = cause;
+        throw error;
+      }
+    }
+
     const autoBackup = window.AutoBackup.create({
       id: "matcha-journal", name: "Matcha Journal",
       read: () => { const current=JournalInbox.readCollection(localStorage); return {entries:current.data, receipts:current.receipts, notebook:notebookStore.load()}; },
@@ -1304,10 +1337,7 @@
         return {entries:raw.entries,receipts:raw.receipts.map(JournalInbox.validateReceipt),notebook:raw.notebook};
       },
       apply: raw => {
-        const previous=localStorage.getItem(NOTEBOOK_KEY);
-        localStorage.setItem(NOTEBOOK_KEY,raw.notebook);
-        try { JournalInbox.saveData(localStorage,raw.entries,raw.receipts); }
-        catch (error) { if(previous===null)localStorage.removeItem(NOTEBOOK_KEY);else localStorage.setItem(NOTEBOOK_KEY,previous);throw error; }
+        saveRecoveredJournal(raw.entries, raw.receipts, raw.notebook);
         router.go('settings');
         return true;
       }
@@ -2093,7 +2123,10 @@
               if (entry) { entry.photo = dataUrl; attached++; } else { orphaned++; }
             }
             if (!attached && !orphaned) throw new Error("No photos in that file.");
-            if (attached && !store.save(all)) { status.textContent = "Storage full — photos not saved."; status.classList.add("is-err"); e.target.value = ""; return; }
+            if (attached) {
+              saveRecoveredJournal(all, [], undefined);
+              autoBackup.capture();
+            }
             renderList(); renderSettings(); /* renderSettings clears #import-status, so set it after */
             status.textContent = `Attached ${attached} photo${attached === 1 ? "" : "s"}.`
               + (orphaned ? ` ${orphaned} had no matching entry — import the journal file first.` : "");
@@ -2137,12 +2170,11 @@
             if (!confirm("Replace all current entries?")) { status.textContent = "Cancelled."; e.target.value = ""; return; }
             result = cleaned;
           }
-          if (!store.save(result, data.assistantReceipts || [])) throw new Error("Could not save import");
-          // Restore notebook if the file carries one. In merge mode, only overwrite when the
-          // current notebook is empty (don't clobber recent typing); in replace mode, always.
-          if (typeof data.notebook === "string") {
-            if (!merge || !notebookStore.load()) notebookStore.save(data.notebook);
-          }
+          // Keep a nonempty notebook during merge; replace only when the file supplies one.
+          const importedNotebook = typeof data.notebook === "string" && (!merge || !notebookStore.load())
+            ? data.notebook : undefined;
+          saveRecoveredJournal(result, data.assistantReceipts || [], importedNotebook);
+          autoBackup.capture();
           /* Entries from a core export flag hasPhoto — count the ones still
              waiting for their picture so we can point at the photos file. */
           const awaiting = result.filter(en => !en.photo &&
@@ -2154,7 +2186,9 @@
           e.target.value = "";
         } catch (err) {
           console.error(err);
-          status.textContent = "Could not parse that file.";
+          status.textContent = err.code === "RECOVERY_SAVE_FAILED"
+            ? "Storage could not save this import. Your previous journal is unchanged."
+            : err.code === "RECOVERY_ROLLBACK_FAILED" ? err.message : "Could not parse that file.";
           status.classList.add("is-err");
           toast("Import failed.", { err: true });
           e.target.value = "";
