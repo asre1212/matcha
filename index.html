@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.7" />
+  <meta name="app-version" content="1.5.8" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1239,7 +1239,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.7";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.8";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -2104,12 +2104,23 @@
         }
       });
 
-      qs("#import-file").addEventListener("change", async (e) => {
-        const file = e.target.files?.[0]; if (!file) return;
+      let importSelection = 0;
+      const importInput = qs("#import-file");
+      const cancelImport = () => {
+        importSelection++;
+        importInput.value = "";
+        const status = qs("#import-status");
+        status.textContent = "Cancelled."; status.className = "panel__status overline";
+      };
+      importInput.addEventListener("cancel", cancelImport);
+      importInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0]; if (!file) { cancelImport(); return; }
+        const selection = ++importSelection;
         const status = qs("#import-status");
         status.textContent = "Reading…"; status.className = "panel__status overline";
         try {
           const text = await file.text();
+          if (selection !== importSelection) return;
           const data = JSON.parse(text);
 
           /* Photos package: attach pictures to entries already on this device. */
@@ -2185,6 +2196,7 @@
           toast(awaiting ? "Import complete — now pick the photos file." : "Import complete.", { ms: awaiting ? 4200 : undefined });
           e.target.value = "";
         } catch (err) {
+          if (selection !== importSelection) return;
           console.error(err);
           status.textContent = err.code === "RECOVERY_SAVE_FAILED"
             ? "Storage could not save this import. Your previous journal is unchanged."
@@ -2199,6 +2211,7 @@
         if (!confirm("Permanently erase every entry?")) return;
         const c = prompt('Type "ERASE" to confirm:');
         if (c !== "ERASE") { toast("Erase cancelled."); return; }
+        cancelImport();
         store.wipe();
         notebookStore.wipe();
         toast("Journal erased.");

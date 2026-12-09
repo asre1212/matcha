@@ -64,7 +64,11 @@ async function bounded(promise){let timer;try{return await Promise.race([promise
   assert.deepEqual(saved.map(x=>x.seq),[2,3]);assert.deepEqual(saved.map(x=>x.data.notebook),['External version two','External version three']);
   for(const item of saved)assert.equal(item.digest,createHash('sha256').update(JSON.stringify(item.data)).digest('hex'));
   assert.deepEqual(Object.keys(config).sort(),['enabled','fixtureId','token']);assert.equal(files.get('unrelated.txt'),'Unrelated synthetic file');
-  const beforeDuplicate=writes;await note(a,'External version three');assert.equal(writes,beforeDuplicate);
+  let beforeDuplicate=writes;await note(a,'External version three');assert.equal(writes,beforeDuplicate);
+  await openPanel(a);a.once('dialog',dialog=>dialog.accept());await a.getByRole('button',{name:'Restore previous',exact:true}).click();
+  const restoreDeadline=Date.now()+7000;let restored=false;
+  while(Date.now()<restoreDeadline){if(await a.evaluate(()=>document.querySelector('dialog [role="status"]').textContent.startsWith('Backup restored.'))){restored=true;break}await new Promise(resolve=>setTimeout(resolve,20))}
+  assert.equal(restored,true);assert.equal(await a.evaluate(()=>localStorage.getItem('matcha:notebook:v1')),'External version two');await closePanel(a);beforeDuplicate=writes;
   await openPanel(a);await a.getByRole('button',{name:'Pause Auto Backup',exact:true}).click();await a.waitForFunction(()=>document.querySelector('dialog [role="status"]').textContent.includes('Paused'));await closePanel(a);
   await note(a,'Paused notebook change',false);assert.equal(writes,beforeDuplicate);
   permission='denied';permissionResult='denied';await openPanel(a);await a.getByRole('button',{name:'Reconnect or resume folder',exact:true}).click();await a.waitForFunction(()=>document.querySelector('dialog [role="status"]').textContent.includes('not granted'));assert.equal(writes,beforeDuplicate);
@@ -80,6 +84,6 @@ async function bounded(promise){let timer;try{return await Promise.race([promise
   assert.deepEqual(saved.map(x=>x.data.notebook),['Concurrent tab A','Concurrent tab B']);assert.equal(maxActive,1);assert.equal(active,0);assert.equal(files.size,3);
   assert.equal(await a.evaluate(()=>Object.keys(localStorage).some(key=>key.includes('auto-backup'))),false);
   await context.close();
-  console.log('Matcha390x844 actual app with memory-only external/metadata doubles: selection, verified two-slot rotation/dedup, pause/denied reconnect/resume, no local backup copies, native Web Locks across two tabs and unrelated-file preservation passed.');
+  console.log('Matcha390x844 actual app with memory-only external/metadata doubles: selection, verified two-slot rotation/dedup/previous-slot restore, pause/denied reconnect/resume, no local backup copies, native Web Locks across two tabs and unrelated-file preservation passed.');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
 })().catch(e=>{console.error(e);process.exitCode=1});
