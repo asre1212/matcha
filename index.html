@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.9" />
+  <meta name="app-version" content="1.5.10" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -135,12 +135,12 @@
     }
     .masthead__row {
       padding: 0.6rem 1rem;
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
       gap: 0.75rem;
     }
     .masthead__brand {
       display: flex; align-items: center; gap: 0.625rem;
-      text-align: left; flex: 1; min-width: 0;
+      text-align: left; flex: 1 1 10rem; min-width: 0;
     }
     .masthead__icon {
       width: 32px; height: 32px;
@@ -161,7 +161,7 @@
     }
     .masthead__nav {
       display: flex; align-items: center; gap: 0.875rem;
-      flex-shrink: 0;
+      flex-wrap: wrap; max-width: 100%;
     }
 
     /* ---------- Buttons / links ---------- */
@@ -196,8 +196,9 @@
       --btn-h: 40px;
       position: relative;
       display: inline-flex; align-items: center; justify-content: center;
-      height: var(--btn-h);
-      padding: 0 1.25rem;
+      min-height: var(--btn-h); height: auto; max-width: 100%;
+      padding: 0.5rem 1.25rem;
+      overflow-wrap: anywhere;
       font-family: var(--font-sans);
       font-size: 9.5px;
       letter-spacing: 0.2em;
@@ -351,9 +352,9 @@
       border-bottom: 1px solid var(--rule);
     }
     .toolbar__row {
-      display: flex; align-items: flex-end; gap: 0.5rem;
+      display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem;
     }
-    .toolbar__search { flex: 1; min-width: 0; }
+    .toolbar__search { flex: 1 1 10rem; min-width: 0; }
     .toolbar__row .btn { flex-shrink: 0; padding: 0 0.875rem; }
 
     /* Filter + sort collapsed into a single dropdown menu */
@@ -478,15 +479,16 @@
     /* Segmented (grade) */
     .segmented {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       border: 1px solid var(--fg);
     }
     .segmented label {
       position: relative;
       display: flex; align-items: center; justify-content: center;
       text-align: center;
-      height: 36px;
-      padding: 0 4px;
+      min-height: 36px; min-width: 0;
+      overflow-wrap: anywhere;
+      padding: 0.25rem 4px;
       font-size: 8px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -688,7 +690,7 @@
     }
     .detail__specs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem 1.5rem;
       padding: 1.125rem 0;
       border-top: 1px solid var(--fg);
@@ -696,6 +698,7 @@
       margin-bottom: 1.5rem;
     }
     .spec__label { display: block; margin-bottom: 4px; }
+    .detail__specs > * { min-width: 0; overflow-wrap: anywhere; }
     .spec__value {
       font-family: var(--font-serif);
       font-size: 1.0625rem;
@@ -753,9 +756,10 @@
     /* ---------- Form ---------- */
     .form__grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 1.25rem;
     }
+    .form__grid > * { min-width: 0; }
     .form__actions {
       display: flex;
       gap: 0.625rem;
@@ -898,7 +902,7 @@
     .panel { padding-top: 1rem; }
     .panel__head { margin-bottom: 0.55rem; }
     .panel__title { font-size: 1.125rem; line-height: 1.15; }
-    .panel__body { font-size: 13px; line-height: 1.45; margin-bottom: 0.7rem; }
+    .panel__body { font-size: 13px; line-height: 1.45; margin-bottom: 0.7rem; overflow-wrap: anywhere; }
     .colophon { padding-top: 1.5rem; margin-top: 1.5rem; }
 
     @media (min-width: 600px) {
@@ -1239,7 +1243,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.9";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.10";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
