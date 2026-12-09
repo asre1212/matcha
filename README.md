@@ -6,6 +6,24 @@ Open **Auto Backup** in settings or notebook tools and choose a writable externa
 
 Automatic backup files are written only to the selected folder; the web app stores the folder permission, not copies. iPhone Safari and Home Screen web apps cannot write automatically to a chosen Files folder. Use the regular manual export and **Save to Files** instead. Keep your exported files private.
 
+## Recovery and write ownership
+
+Import a native journal file before its separate photos file. Older single-file backups with inline photos still work. Merge keeps a photo already on this device when the incoming core entry has none, and keeps a nonempty notebook. Replace uses the supplied entries and notebook; a file without a notebook leaves that notebook unchanged. Delivery receipts remain through imports and erase so previously accepted deliveries are not imported again.
+
+If an import says the previous journal is unchanged, the failed write was rolled back: resolve the storage problem before retrying the original file. If it says storage recovery could not complete, keep the original backup files, reload and check the journal before making further changes. A successful restore followed by an Auto Backup warning means the local restore completed but the external backup needs attention. Manual file restore does not require reconnecting a folder; reconnect to resume future automatic writes.
+
+For maintenance, keep these responsibilities separate:
+
+| Operation | Write owner and boundary |
+|---|---|
+| Entry add/edit/delete | `store.save` calls `saveRecoveredJournal`, then captures a backup only after a verified local save. |
+| Native import, automatic restore, confirmed erase | `saveRecoveredJournal` verifies the local journal/notebook pair and attempts rollback on failure. Callers retain their distinct merge/replace/photo rules. An omitted notebook preserves it; the internal `null` sentinel removes it only for erase. |
+| Ordinary notebook typing | `notebookStore.save` writes the notebook independently, after debounce or blur, then requests backup capture. It is not a journal restore transaction. |
+| Assistant delivery | `JournalInbox.accept` owns entry/receipt merging and verified collection storage. Remote cleanup follows a successful local receipt save. |
+| Automatic external copies | `AutoBackup.capture` owns the external-folder queue, permission checks and verified two-slot rotation. Folder metadata is separate from the journal; a backup error does not roll back a completed local edit. |
+
+Receipt validation at adapter and storage boundaries is intentional. Keep digest verification on the original serialized automatic-backup payload, before adapter normalization. Selection cancellation prevents pending reads from applying; it cannot undo an apply that has already begun. The rollback helper is best effort, not a crash-safe or cross-tab multi-key transaction.
+
 ## Checks
 
 Run `node --test tests/assistant-inbox.test.cjs tests/service-worker.test.cjs tests/auto-backup-folder.test.cjs tests/delivery-cli.test.cjs` for the delivery, offline-shell and external-folder contracts.
