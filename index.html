@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.3" />
+  <meta name="app-version" content="1.5.10" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -135,12 +135,12 @@
     }
     .masthead__row {
       padding: 0.6rem 1rem;
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
       gap: 0.75rem;
     }
     .masthead__brand {
       display: flex; align-items: center; gap: 0.625rem;
-      text-align: left; flex: 1; min-width: 0;
+      text-align: left; flex: 1 1 10rem; min-width: 0;
     }
     .masthead__icon {
       width: 32px; height: 32px;
@@ -161,7 +161,7 @@
     }
     .masthead__nav {
       display: flex; align-items: center; gap: 0.875rem;
-      flex-shrink: 0;
+      flex-wrap: wrap; max-width: 100%;
     }
 
     /* ---------- Buttons / links ---------- */
@@ -196,8 +196,9 @@
       --btn-h: 40px;
       position: relative;
       display: inline-flex; align-items: center; justify-content: center;
-      height: var(--btn-h);
-      padding: 0 1.25rem;
+      min-height: var(--btn-h); height: auto; max-width: 100%;
+      padding: 0.5rem 1.25rem;
+      overflow-wrap: anywhere;
       font-family: var(--font-sans);
       font-size: 9.5px;
       letter-spacing: 0.2em;
@@ -351,9 +352,9 @@
       border-bottom: 1px solid var(--rule);
     }
     .toolbar__row {
-      display: flex; align-items: flex-end; gap: 0.5rem;
+      display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem;
     }
-    .toolbar__search { flex: 1; min-width: 0; }
+    .toolbar__search { flex: 1 1 10rem; min-width: 0; }
     .toolbar__row .btn { flex-shrink: 0; padding: 0 0.875rem; }
 
     /* Filter + sort collapsed into a single dropdown menu */
@@ -478,15 +479,16 @@
     /* Segmented (grade) */
     .segmented {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       border: 1px solid var(--fg);
     }
     .segmented label {
       position: relative;
       display: flex; align-items: center; justify-content: center;
       text-align: center;
-      height: 36px;
-      padding: 0 4px;
+      min-height: 36px; min-width: 0;
+      overflow-wrap: anywhere;
+      padding: 0.25rem 4px;
       font-size: 8px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -688,7 +690,7 @@
     }
     .detail__specs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem 1.5rem;
       padding: 1.125rem 0;
       border-top: 1px solid var(--fg);
@@ -696,6 +698,7 @@
       margin-bottom: 1.5rem;
     }
     .spec__label { display: block; margin-bottom: 4px; }
+    .detail__specs > * { min-width: 0; overflow-wrap: anywhere; }
     .spec__value {
       font-family: var(--font-serif);
       font-size: 1.0625rem;
@@ -753,9 +756,10 @@
     /* ---------- Form ---------- */
     .form__grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 1.25rem;
     }
+    .form__grid > * { min-width: 0; }
     .form__actions {
       display: flex;
       gap: 0.625rem;
@@ -898,7 +902,7 @@
     .panel { padding-top: 1rem; }
     .panel__head { margin-bottom: 0.55rem; }
     .panel__title { font-size: 1.125rem; line-height: 1.15; }
-    .panel__body { font-size: 13px; line-height: 1.45; margin-bottom: 0.7rem; }
+    .panel__body { font-size: 13px; line-height: 1.45; margin-bottom: 0.7rem; overflow-wrap: anywhere; }
     .colophon { padding-top: 1.5rem; margin-top: 1.5rem; }
 
     @media (min-width: 600px) {
@@ -1083,7 +1087,7 @@
                 <button type="button" class="btn btn--ghost" id="photo-remove-btn" hidden>Remove</button>
               </div>
             </div>
-            <span class="field__caption" id="photo-caption">The bowl, the tin, the label&hellip;</span>
+            <span class="field__caption" id="photo-caption" role="status">The bowl, the tin, the label&hellip;</span>
           </div>
 
           <div class="field field--span">
@@ -1157,7 +1161,7 @@
           </div>
           <p class="panel__body">
             On a new iPhone? Pick your exported <code>.json</code> files one at a time —
-            journal first, then photos (either order works). Older single-file backups import fine too.
+            journal first, then photos. Older single-file backups import fine too.
           </p>
           <div class="panel__actions">
             <label class="btn btn--secondary">
@@ -1239,7 +1243,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.3";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.10";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -1267,10 +1271,10 @@
         catch (e) { console.error(e); return []; }
       },
       save(entries, receipts = []) {
-        try { JournalInbox.saveData(localStorage, entries, receipts); autoBackup.capture(); return true; }
+        try { saveRecoveredJournal(entries, receipts, undefined); autoBackup.capture(); return true; }
         catch (err) {
           console.error(err);
-          toast("Storage is full — could not save. Try a smaller photo or export & prune.", { err: true, ms: 4200 });
+          toast(err.code === "RECOVERY_ROLLBACK_FAILED" ? err.message : "Could not save this change. Your previous journal is unchanged. Try a smaller photo or export a backup.", { err: true, ms: 4200 });
           return false;
         }
       },
@@ -1282,8 +1286,7 @@
         if (i >= 0) all[i] = entry; else all.unshift(entry);
         return this.save(all);
       },
-      remove(id) { this.save(this.load().filter(e => e.id !== id)); },
-      wipe() { this.save([]); },
+      remove(id) { return this.save(this.load().filter(e => e.id !== id)); },
     };
 
     /* ---------- Notebook store (free-form aside) ---------- */
@@ -1291,8 +1294,45 @@
     const notebookStore = {
       load() { try { return localStorage.getItem(NOTEBOOK_KEY) || ""; } catch (e) { return ""; } },
       save(text) { localStorage.setItem(NOTEBOOK_KEY, String(text == null ? "" : text)); autoBackup.capture(); },
-      wipe() { localStorage.removeItem(NOTEBOOK_KEY); autoBackup.capture(); },
     };
+
+    // Journal edits and recovery use the same local write/rollback boundary.
+    // Restore both original raw values on a save failure; publish no partial backup.
+    function saveRecoveredJournal(entries, receipts, notebook) {
+      const validReceipts = receipts.map(JournalInbox.validateReceipt);
+      const previousNotebook = localStorage.getItem(NOTEBOOK_KEY);
+      const previousJournal = localStorage.getItem(STORAGE_KEY);
+      try {
+        if (notebook !== undefined && notebook !== null && notebook !== previousNotebook) {
+          localStorage.setItem(NOTEBOOK_KEY, notebook);
+          if (localStorage.getItem(NOTEBOOK_KEY) !== notebook) throw new Error("Could not verify notebook save.");
+        }
+        JournalInbox.saveData(localStorage, entries, validReceipts);
+        // Erase removes the notebook only after the journal write is verified.
+        if (notebook === null) {
+          localStorage.removeItem(NOTEBOOK_KEY);
+          if (localStorage.getItem(NOTEBOOK_KEY) !== null) throw new Error("Could not verify notebook removal.");
+        }
+      } catch (cause) {
+        let recoveryFailed = false;
+        // Restore the notebook first to release any space needed by the old journal.
+        for (const [key, value] of [[NOTEBOOK_KEY, previousNotebook], [STORAGE_KEY, previousJournal]]) {
+          try {
+            if (localStorage.getItem(key) !== value) {
+              if (value === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, value);
+            }
+            if (localStorage.getItem(key) !== value) throw new Error("Could not verify recovery.");
+          } catch { recoveryFailed = true; }
+        }
+        const error = new Error(recoveryFailed
+          ? "Storage recovery could not complete. Keep your backup and reload before trying again."
+          : "Storage could not save the recovery copy. Your previous journal is unchanged.");
+        error.code = recoveryFailed ? "RECOVERY_ROLLBACK_FAILED" : "RECOVERY_SAVE_FAILED";
+        error.cause = cause;
+        throw error;
+      }
+    }
 
     const autoBackup = window.AutoBackup.create({
       id: "matcha-journal", name: "Matcha Journal",
@@ -1304,10 +1344,7 @@
         return {entries:raw.entries,receipts:raw.receipts.map(JournalInbox.validateReceipt),notebook:raw.notebook};
       },
       apply: raw => {
-        const previous=localStorage.getItem(NOTEBOOK_KEY);
-        localStorage.setItem(NOTEBOOK_KEY,raw.notebook);
-        try { JournalInbox.saveData(localStorage,raw.entries,raw.receipts); }
-        catch (error) { if(previous===null)localStorage.removeItem(NOTEBOOK_KEY);else localStorage.setItem(NOTEBOOK_KEY,previous);throw error; }
+        saveRecoveredJournal(raw.entries, raw.receipts, raw.notebook);
         router.go('settings');
         return true;
       }
@@ -1395,6 +1432,8 @@
           const i = Number(b.dataset.value);
           b.classList.toggle("is-on", i <= lit);
           b.classList.remove("is-hot");
+          b.setAttribute("aria-checked", String(i === lit && v > 0));
+          b.tabIndex = i === Math.max(1, lit) ? 0 : -1;
         });
         if (caption) {
           if (v === 0) caption.textContent = intLabels[0];
@@ -1411,32 +1450,35 @@
       };
       const getVal = () => Number(container.dataset.value || 0);
 
-      container.addEventListener("click", (e) => {
+      // These elements survive view changes; replace handlers on each mount.
+      container.onclick = (e) => {
         const b = e.target.closest("button"); if (!b) return;
         const v = Number(b.dataset.value);
         const newVal = (getVal() === 1 && v === 1) ? 0 : v;
         setVal(newVal);
-      });
-      container.addEventListener("keydown", (e) => {
+      };
+      container.onkeydown = (e) => {
         if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(e.key)) return;
         e.preventDefault();
+        if (e.key === " ") { e.target.closest("button")?.click(); return; }
         const step = e.shiftKey ? 0.25 : 1;
         let v = getVal();
         if (e.key === "ArrowRight" || e.key === "ArrowUp")   v = Math.min(5, v + step);
         if (e.key === "ArrowLeft"  || e.key === "ArrowDown") v = Math.max(0, v - step);
         setVal(v);
-      });
+        qs(`button[data-value="${Math.max(1, Math.round(v))}"]`, container)?.focus();
+      };
 
       if (numEl) {
-        numEl.addEventListener("input", () => {
+        numEl.oninput = () => {
           // Allow empty (treat as 0); otherwise sync clamped value back to whisks.
           if (numEl.value === "") { setVal(0, { fromInput: true }); return; }
           setVal(numEl.value, { fromInput: true });
-        });
-        numEl.addEventListener("blur", () => {
+        };
+        numEl.onblur = () => {
           const v = cleanRating(numEl.value);
           numEl.value = v === 0 ? "" : formatRating(v);
-        });
+        };
       }
 
       setVal(initial);
@@ -1483,6 +1525,7 @@
       current: "list",
       go(name, param = null) {
         if (!VIEWS.includes(name)) name = "list";
+        if (this.current === "form" && name !== "form") { photoSelection++; photoPending = false; }
         this.current = name;
         qsa(".view").forEach(v => { v.hidden = v.dataset.view !== name; });
         qsa("[data-nav]").forEach(el => {
@@ -1642,13 +1685,15 @@
       qs("#edit-btn", root).addEventListener("click", () => router.go("form", e.id));
       qs("#del-btn", root).addEventListener("click", () => {
         if (confirm(`Delete "${e.name}"? This cannot be undone.`)) {
-          store.remove(e.id); toast("Entry deleted."); router.go("list");
+          if (!store.remove(e.id)) return;
+          toast("Entry deleted."); router.go("list");
         }
       });
     }
 
     let ratingCtrl = null;
     let formPhoto = "";
+    let photoSelection = 0, photoPending = false;
 
     const setFormPhoto = (dataUrl) => {
       formPhoto = dataUrl || "";
@@ -1667,6 +1712,7 @@
     };
 
     function renderForm(id) {
+      photoSelection++; photoPending = false;
       const isEdit = !!id;
       const e = isEdit ? store.byId(id) : null;
       if (isEdit && !e) { toast("Entry not found.", { err: true }); router.go("list"); return; }
@@ -1732,6 +1778,7 @@
       const form = qs("#entry-form");
       form.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (photoPending) { toast("Photo is still processing. Please wait or choose another photo."); return; }
         const id = qs("#entry-id").value || uid();
         const existing = id ? store.byId(id) : null;
         const grade = (qsa('input[name="grade"]').find(r => r.checked) || {}).value || "";
@@ -1758,27 +1805,40 @@
         router.go("detail", entry.id);
       });
 
-      qs("#f-photo").addEventListener("change", async (ev) => {
-        const file = ev.target.files?.[0]; if (!file) return;
+      const photoInput = qs("#f-photo");
+      const cancelPhotoRead = () => {
+        photoSelection++; photoPending = false;
+        photoInput.value = ""; setFormPhoto(formPhoto);
+      };
+      photoInput.addEventListener("cancel", cancelPhotoRead);
+      photoInput.addEventListener("change", async (ev) => {
+        const file = ev.target.files?.[0]; if (!file) { cancelPhotoRead(); return; }
+        const selection = ++photoSelection; photoPending = true;
+        const current = () => selection === photoSelection && router.current === "form";
         const caption = qs("#photo-caption");
         if (caption) caption.textContent = "Processing photo…";
         try {
-          setFormPhoto(await photoFromFile(file));
+          const photo = await photoFromFile(file);
+          if (!current()) return;
+          setFormPhoto(photo);
         } catch (err) {
+          if (!current()) return;
           console.error(err);
-          setFormPhoto(formPhoto); // restore caption
+          setFormPhoto(formPhoto);
           toast("Couldn't read that image.", { err: true });
+        } finally {
+          if (selection === photoSelection) { photoPending = false; photoInput.value = ""; }
         }
-        ev.target.value = "";
       });
-      qs("#photo-remove-btn").addEventListener("click", () => setFormPhoto(""));
+      qs("#photo-remove-btn").addEventListener("click", () => { cancelPhotoRead(); setFormPhoto(""); });
 
       qs("#cancel-btn").addEventListener("click", () => router.go("list"));
       qs("#delete-btn").addEventListener("click", () => {
         const id = qs("#entry-id").value; if (!id) return;
         const e = store.byId(id); if (!e) return;
         if (confirm(`Delete "${e.name}"? This cannot be undone.`)) {
-          store.remove(id); toast("Entry deleted."); router.go("list");
+          if (!store.remove(id)) return;
+          toast("Entry deleted."); router.go("list");
         }
       });
     }
@@ -2069,12 +2129,23 @@
         }
       });
 
-      qs("#import-file").addEventListener("change", async (e) => {
-        const file = e.target.files?.[0]; if (!file) return;
+      let importSelection = 0;
+      const importInput = qs("#import-file");
+      const cancelImport = () => {
+        importSelection++;
+        importInput.value = "";
+        const status = qs("#import-status");
+        status.textContent = "Cancelled."; status.className = "panel__status overline";
+      };
+      importInput.addEventListener("cancel", cancelImport);
+      importInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0]; if (!file) { cancelImport(); return; }
+        const selection = ++importSelection;
         const status = qs("#import-status");
         status.textContent = "Reading…"; status.className = "panel__status overline";
         try {
           const text = await file.text();
+          if (selection !== importSelection) return;
           const data = JSON.parse(text);
 
           /* Photos package: attach pictures to entries already on this device. */
@@ -2088,7 +2159,10 @@
               if (entry) { entry.photo = dataUrl; attached++; } else { orphaned++; }
             }
             if (!attached && !orphaned) throw new Error("No photos in that file.");
-            if (attached && !store.save(all)) { status.textContent = "Storage full — photos not saved."; status.classList.add("is-err"); e.target.value = ""; return; }
+            if (attached) {
+              saveRecoveredJournal(all, [], undefined);
+              autoBackup.capture();
+            }
             renderList(); renderSettings(); /* renderSettings clears #import-status, so set it after */
             status.textContent = `Attached ${attached} photo${attached === 1 ? "" : "s"}.`
               + (orphaned ? ` ${orphaned} had no matching entry — import the journal file first.` : "");
@@ -2132,12 +2206,11 @@
             if (!confirm("Replace all current entries?")) { status.textContent = "Cancelled."; e.target.value = ""; return; }
             result = cleaned;
           }
-          if (!store.save(result, data.assistantReceipts || [])) throw new Error("Could not save import");
-          // Restore notebook if the file carries one. In merge mode, only overwrite when the
-          // current notebook is empty (don't clobber recent typing); in replace mode, always.
-          if (typeof data.notebook === "string") {
-            if (!merge || !notebookStore.load()) notebookStore.save(data.notebook);
-          }
+          // Keep a nonempty notebook during merge; replace only when the file supplies one.
+          const importedNotebook = typeof data.notebook === "string" && (!merge || !notebookStore.load())
+            ? data.notebook : undefined;
+          saveRecoveredJournal(result, data.assistantReceipts || [], importedNotebook);
+          autoBackup.capture();
           /* Entries from a core export flag hasPhoto — count the ones still
              waiting for their picture so we can point at the photos file. */
           const awaiting = result.filter(en => !en.photo &&
@@ -2148,8 +2221,11 @@
           toast(awaiting ? "Import complete — now pick the photos file." : "Import complete.", { ms: awaiting ? 4200 : undefined });
           e.target.value = "";
         } catch (err) {
+          if (selection !== importSelection) return;
           console.error(err);
-          status.textContent = "Could not parse that file.";
+          status.textContent = err.code === "RECOVERY_SAVE_FAILED"
+            ? "Storage could not save this import. Your previous journal is unchanged."
+            : err.code === "RECOVERY_ROLLBACK_FAILED" ? err.message : "Could not parse that file.";
           status.classList.add("is-err");
           toast("Import failed.", { err: true });
           e.target.value = "";
@@ -2160,21 +2236,25 @@
         if (!confirm("Permanently erase every entry?")) return;
         const c = prompt('Type "ERASE" to confirm:');
         if (c !== "ERASE") { toast("Erase cancelled."); return; }
-        store.wipe();
-        notebookStore.wipe();
+        cancelImport();
+        try {
+          saveRecoveredJournal([], [], null);
+          autoBackup.capture();
+        } catch (err) {
+          console.error(err);
+          toast(err.code === "RECOVERY_ROLLBACK_FAILED" ? err.message : "Storage could not erase the journal. Your previous journal is unchanged.", { err: true, ms: 4200 });
+          return;
+        }
         toast("Journal erased.");
         router.go("list");
       });
     }
 
     /* ---------- Force update from GitHub ----------
-       Strategy (no service worker required):
-         1. fetch own URL with cache: 'no-store'
-         2. extract <meta name="app-version" content="X">
-         3. compare to APP_VERSION
-         4. on Force Update: location.replace(?_v=ts) cache-buster
-       Works on iOS home-screen PWAs because explicit no-store + query
-       parameter forces Safari to bypass its app cache. */
+       Check our HTML with no-store, compare its version, then refresh
+       only the exact worker registration for this app directory.
+       Keep healthy cached files and reload after successful activation.
+       Failed checks or installation leave the current app available. */
     function setupUpdates() {
       const statusEl = qs("#update-status");
       const setStatus = (msg, kind) => {
@@ -2206,32 +2286,50 @@
       };
 
       const forceUpdate = async () => {
-        setStatus("Clearing caches and reloading…");
+        setStatus("Updating this app and reloading…");
         try {
-          if ("caches" in window) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map(k => caches.delete(k)));
-          }
           if ("serviceWorker" in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(r => r.unregister()));
+            const scope = new URL("./", location.href).href;
+            const reg = await navigator.serviceWorker.getRegistration(scope);
+            // getRegistration can return a broader parent registration.
+            // Never update another app's worker or remove a healthy shell.
+            if (reg && reg.scope === scope) {
+              await reg.update();
+              const worker = reg.installing || reg.waiting;
+              if (worker && worker.state !== "activated") {
+                await new Promise((resolve, reject) => {
+                  const finish = (error) => {
+                    clearTimeout(timer);
+                    worker.removeEventListener("statechange", changed);
+                    error ? reject(error) : resolve();
+                  };
+                  const changed = () => {
+                    if (worker.state === "installed") worker.postMessage("skipWaiting");
+                    if (worker.state === "activated") finish();
+                    if (worker.state === "redundant") finish(new Error("The update could not be installed."));
+                  };
+                  const timer = setTimeout(() => finish(new Error("The update took too long.")), 20000);
+                  worker.addEventListener("statechange", changed);
+                  changed();
+                });
+              }
+            }
           }
-          setTimeout(() => {
-            const url = new URL(location.href);
-            url.searchParams.set("_v", Date.now().toString());
-            url.hash = "";
-            location.replace(url.toString());
-          }, 200);
+          const url = new URL(location.href);
+          url.searchParams.set("_v", Date.now().toString());
+          url.hash = "";
+          location.replace(url.toString());
         } catch (err) {
           console.error(err);
-          setStatus("Force update failed. Try reloading manually.", "err");
+          setStatus("Couldn't finish the update. Your offline copy is kept. Try again when connected.", "err");
         }
       };
 
       qs("#update-check-btn").addEventListener("click", checkForUpdate);
       qs("#force-update-btn").addEventListener("click", async () => {
         const res = await checkForUpdate();
-        if (res && res.same) {
+        if (!res) return;
+        if (res.same) {
           if (!confirm("Already on the latest. Force reload anyway?")) return;
         }
         forceUpdate();

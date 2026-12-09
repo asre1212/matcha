@@ -6,7 +6,7 @@
   function create({id,name,read,validate,apply}){
     if(!/^[a-z0-9-]+$/.test(id)||[read,validate,apply].some(x=>typeof x!=='function'))throw Error('Invalid Auto Backup adapter.');
     const available=typeof w.showDirectoryPicker==='function'&&!!w.indexedDB&&!!w.crypto?.subtle;
-    let panel,config=null,opening,issue='',queue=Promise.resolve(),renderId=0;
+    let panel,config=null,opening,issue='',queue=Promise.resolve(),renderId=0,restoreSelection=0;
     function settings(action){
       return new Promise((resolve,reject)=>{
         if(!available)return resolve(null);
@@ -119,14 +119,22 @@
       }catch(e){issue=e.message||'Could not reconnect the folder.';}
       await render();
     }
-    async function restore(item){
+    async function restore(item,selection=++restoreSelection){
+      const current=()=>selection===restoreSelection&&!!panel?.open;
       try{
+        if(!current())return;
+        // The writer hashes the original serialized payload, before adapter normalization.
+        if(typeof item?.digest!=='string'||!/^[0-9a-f]{64}$/.test(item.digest)||await digest(item.data)!==item.digest)throw Error('This Auto Backup failed verification. Nothing was restored.');
+        if(!current())return;
         const data=unpack(item);
         if(!w.confirm('Restore '+name+' from this file? It may replace the data this backup covers.'))return;
+        if(!current())return;
         const ok=await apply(data);if(ok===false)throw Error('Restore did not complete successfully.');
-        issue='Backup restored.';await capture();
-      }catch(e){issue=e.message||'Could not restore this file.';}
-      await render();
+        if(current())issue='Backup restored.';
+        await capture();
+        if(current()&&issue!=='Backup restored.')issue='Backup restored. '+issue;
+      }catch(e){if(!current())return;issue=e.message||'Could not restore this file.';}
+      if(current())await render();
     }
     function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;b.style.cssText='border:1px solid #7b858e;border-radius:.4rem;padding:.5rem .7rem;margin:.15rem;background:ButtonFace;color:ButtonText;font:inherit;min-height:2.75rem';return b;}
     function paragraph(value){const p=document.createElement('p');p.textContent=value;return p;}
@@ -156,12 +164,24 @@
       if(rid!==renderId||!panel.open)return;
       const status=paragraph(issue);status.setAttribute('role','status');
       const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
-      input.onchange=async()=>{try{const f=input.files?.[0];if(!f)return;if(f.size>150_000_000)throw Error('This recovery file is too large.');await restore(JSON.parse(await f.text()));}catch(e){issue=e.message;await render();}};
+      input.oncancel=()=>{restoreSelection++;issue='Cancelled.';render();};
+      input.onchange=async()=>{
+        const selection=++restoreSelection;
+        try{
+          const f=input.files?.[0];
+          if(!f){issue='Cancelled.';await render();return;}
+          if(f.size>150_000_000)throw Error('This recovery file is too large.');
+          const text=await f.text();
+          if(selection!==restoreSelection||!panel.open)return;
+          await restore(JSON.parse(text),selection);
+        }catch(e){if(selection!==restoreSelection||!panel.open)return;issue=e.message;await render();}
+      };
       panel.replaceChildren(...rows,input,button('Restore Auto Backup file',()=>input.click()),button('Close',()=>panel.close()),status);
     }
     function open(){
       if(!panel){
         panel=document.createElement('dialog');panel.setAttribute('aria-label','Auto Backup');
+        panel.oncancel=panel.onclose=()=>{restoreSelection++;};
         panel.style.cssText='box-sizing:border-box;font:16px/1.4 system-ui;width:min(28rem,calc(100% - 2rem));max-height:85vh;overflow:auto;padding:1rem;background:Canvas;color:CanvasText;border:1px solid #7b858e;border-radius:.65rem';
         document.body.append(panel);
       }

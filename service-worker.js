@@ -9,11 +9,12 @@
      - Google Fonts: stale-while-revalidate runtime cache.
    The page can post "skipWaiting" to activate a new worker
    at once (index.html does this), and the in-app Force
-   Update button deletes all caches + unregisters us.
+   Update button updates only this registration and keeps
+   the healthy shell available until an update succeeds.
    ========================================================= */
 "use strict";
 
-const SW_VERSION = "1.5.3"; /* keep in step with app-version in index.html */
+const SW_VERSION = "1.5.10"; /* keep in step with app-version in index.html */
 const CACHE_NAME = "matcha-shell-v" + SW_VERSION;
 const FONT_CACHE = "matcha-fonts-v1";
 
@@ -68,14 +69,25 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate" || url.pathname.endsWith("/index.html")) {
     event.respondWith(
       fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put("./index.html", copy));
+        .then(async (res) => {
+          if (!res.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            return (await cache.match("./index.html")) || res;
+          }
+          // Await the write so the worker keeps the healthy shell alive.
+          // A storage failure must not hide a successful network response.
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put("./index.html", res.clone());
+          } catch (err) { console.warn("Could not cache the app shell:", err); }
           return res;
         })
-        .catch(() =>
-          caches.match("./index.html").then((hit) => hit || Response.error())
-        )
+        .catch(async () => {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            return (await cache.match("./index.html")) || Response.error();
+          } catch { return Response.error(); }
+        })
     );
     return;
   }
