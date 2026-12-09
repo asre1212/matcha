@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict');
-const {createHash}=require('node:crypto');
+const {createHash,randomUUID}=require('node:crypto');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 async function bounded(promise){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Synthetic backup did not start within10 seconds')),10000)})])}finally{clearTimeout(timer)}}
 (async()=>{
@@ -54,6 +54,10 @@ async function bounded(promise){let timer;try{return await Promise.race([promise
   });
   const a=await context.newPage(),b=await context.newPage(),url='http://127.0.0.1:'+server.address().port+'/';
   await a.goto(url);await b.goto(url);
+  const seedId=randomUUID(),seedReceiptId=randomUUID(),seedPhoto='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1kAAAAASUVORK5CYII=';
+  const seeded={entries:[{id:seedId,name:'Synthetic automatic-writer entry',company:'Synthetic producer',photo:seedPhoto,rating:4,notes:'Keep writer notes',createdAt:'2026-12-08T00:00:00.000Z'}],assistantReceipts:[{id:seedReceiptId,path:'inbox/'+seedReceiptId+'.json',sha:'a'.repeat(40),acceptedAt:1}],notebook:'Seed writer notebook'};
+  await a.locator('[data-nav="settings"]').first().click();await a.locator('#import-file').setInputFiles({name:'writer-seed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(seeded))});
+  const seedDeadline=Date.now()+7000;while(Date.now()<seedDeadline&&!await a.evaluate(()=>document.querySelector('#import-status').textContent.startsWith('Imported')))await new Promise(resolve=>setTimeout(resolve,20));assert.equal(await a.evaluate(()=>JournalInbox.readCollection(localStorage).data.length),1);
   const openPanel=async page=>{await page.locator('[data-nav="settings"]').first().click();await page.locator('#auto-backup-btn').click();await page.getByRole('dialog',{name:'Auto Backup',exact:true}).waitFor({state:'visible'})};
   const closePanel=page=>page.getByRole('button',{name:'Close',exact:true}).click();
   const note=async(page,text,wait=true)=>{const before=await page.evaluate(()=>window.completedBackupLocks);await page.locator('[data-nav="list"]').first().click();await page.locator('[data-nav="notebook"]').click();await page.locator('#notebook-text').fill(text);await page.locator('[data-nav="settings"]').first().click();if(wait)await page.waitForFunction(before=>window.completedBackupLocks>before,before)};
@@ -83,6 +87,7 @@ async function bounded(promise){let timer;try{return await Promise.race([promise
   saved=[...files].filter(([name])=>name.endsWith('.json')).map(([,text])=>JSON.parse(text)).sort((x,y)=>x.seq-y.seq);
   assert.deepEqual(saved.map(x=>x.data.notebook),['Concurrent tab A','Concurrent tab B']);assert.equal(maxActive,1);assert.equal(active,0);assert.equal(files.size,3);
   assert.equal(await a.evaluate(()=>Object.keys(localStorage).some(key=>key.includes('auto-backup'))),false);
+  if(process.env.QA_AUTO_ENVELOPE){const latest=[...files].filter(([name])=>name.endsWith('.json')).map(([,text])=>({text,item:JSON.parse(text)})).sort((x,y)=>y.item.seq-x.item.seq)[0];assert.equal(latest.item.data.entries[0].id,seedId);assert.equal(latest.item.data.receipts[0].id,seedReceiptId);fs.writeFileSync(process.env.QA_AUTO_ENVELOPE,latest.text)}
   await context.close();
   console.log('Matcha390x844 actual app with memory-only external/metadata doubles: selection, verified two-slot rotation/dedup/previous-slot restore, pause/denied reconnect/resume, no local backup copies, native Web Locks across two tabs and unrelated-file preservation passed.');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}

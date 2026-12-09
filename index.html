@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.8" />
+  <meta name="app-version" content="1.5.9" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1083,7 +1083,7 @@
                 <button type="button" class="btn btn--ghost" id="photo-remove-btn" hidden>Remove</button>
               </div>
             </div>
-            <span class="field__caption" id="photo-caption">The bowl, the tin, the label&hellip;</span>
+            <span class="field__caption" id="photo-caption" role="status">The bowl, the tin, the label&hellip;</span>
           </div>
 
           <div class="field field--span">
@@ -1239,7 +1239,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.8";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.5.9";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
@@ -1267,10 +1267,10 @@
         catch (e) { console.error(e); return []; }
       },
       save(entries, receipts = []) {
-        try { JournalInbox.saveData(localStorage, entries, receipts); autoBackup.capture(); return true; }
+        try { saveRecoveredJournal(entries, receipts, undefined); autoBackup.capture(); return true; }
         catch (err) {
           console.error(err);
-          toast("Storage is full — could not save. Try a smaller photo or export & prune.", { err: true, ms: 4200 });
+          toast(err.code === "RECOVERY_ROLLBACK_FAILED" ? err.message : "Could not save this change. Your previous journal is unchanged. Try a smaller photo or export a backup.", { err: true, ms: 4200 });
           return false;
         }
       },
@@ -1282,8 +1282,7 @@
         if (i >= 0) all[i] = entry; else all.unshift(entry);
         return this.save(all);
       },
-      remove(id) { this.save(this.load().filter(e => e.id !== id)); },
-      wipe() { this.save([]); },
+      remove(id) { return this.save(this.load().filter(e => e.id !== id)); },
     };
 
     /* ---------- Notebook store (free-form aside) ---------- */
@@ -1291,21 +1290,25 @@
     const notebookStore = {
       load() { try { return localStorage.getItem(NOTEBOOK_KEY) || ""; } catch (e) { return ""; } },
       save(text) { localStorage.setItem(NOTEBOOK_KEY, String(text == null ? "" : text)); autoBackup.capture(); },
-      wipe() { localStorage.removeItem(NOTEBOOK_KEY); autoBackup.capture(); },
     };
 
-    // Native imports and automatic recovery use the same local write boundary.
+    // Journal edits and recovery use the same local write/rollback boundary.
     // Restore both original raw values on a save failure; publish no partial backup.
     function saveRecoveredJournal(entries, receipts, notebook) {
       const validReceipts = receipts.map(JournalInbox.validateReceipt);
       const previousNotebook = localStorage.getItem(NOTEBOOK_KEY);
       const previousJournal = localStorage.getItem(STORAGE_KEY);
       try {
-        if (notebook !== undefined && notebook !== previousNotebook) {
+        if (notebook !== undefined && notebook !== null && notebook !== previousNotebook) {
           localStorage.setItem(NOTEBOOK_KEY, notebook);
           if (localStorage.getItem(NOTEBOOK_KEY) !== notebook) throw new Error("Could not verify notebook save.");
         }
         JournalInbox.saveData(localStorage, entries, validReceipts);
+        // Erase removes the notebook only after the journal write is verified.
+        if (notebook === null) {
+          localStorage.removeItem(NOTEBOOK_KEY);
+          if (localStorage.getItem(NOTEBOOK_KEY) !== null) throw new Error("Could not verify notebook removal.");
+        }
       } catch (cause) {
         let recoveryFailed = false;
         // Restore the notebook first to release any space needed by the old journal.
@@ -1518,6 +1521,7 @@
       current: "list",
       go(name, param = null) {
         if (!VIEWS.includes(name)) name = "list";
+        if (this.current === "form" && name !== "form") { photoSelection++; photoPending = false; }
         this.current = name;
         qsa(".view").forEach(v => { v.hidden = v.dataset.view !== name; });
         qsa("[data-nav]").forEach(el => {
@@ -1677,13 +1681,15 @@
       qs("#edit-btn", root).addEventListener("click", () => router.go("form", e.id));
       qs("#del-btn", root).addEventListener("click", () => {
         if (confirm(`Delete "${e.name}"? This cannot be undone.`)) {
-          store.remove(e.id); toast("Entry deleted."); router.go("list");
+          if (!store.remove(e.id)) return;
+          toast("Entry deleted."); router.go("list");
         }
       });
     }
 
     let ratingCtrl = null;
     let formPhoto = "";
+    let photoSelection = 0, photoPending = false;
 
     const setFormPhoto = (dataUrl) => {
       formPhoto = dataUrl || "";
@@ -1702,6 +1708,7 @@
     };
 
     function renderForm(id) {
+      photoSelection++; photoPending = false;
       const isEdit = !!id;
       const e = isEdit ? store.byId(id) : null;
       if (isEdit && !e) { toast("Entry not found.", { err: true }); router.go("list"); return; }
@@ -1767,6 +1774,7 @@
       const form = qs("#entry-form");
       form.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (photoPending) { toast("Photo is still processing. Please wait or choose another photo."); return; }
         const id = qs("#entry-id").value || uid();
         const existing = id ? store.byId(id) : null;
         const grade = (qsa('input[name="grade"]').find(r => r.checked) || {}).value || "";
@@ -1793,27 +1801,40 @@
         router.go("detail", entry.id);
       });
 
-      qs("#f-photo").addEventListener("change", async (ev) => {
-        const file = ev.target.files?.[0]; if (!file) return;
+      const photoInput = qs("#f-photo");
+      const cancelPhotoRead = () => {
+        photoSelection++; photoPending = false;
+        photoInput.value = ""; setFormPhoto(formPhoto);
+      };
+      photoInput.addEventListener("cancel", cancelPhotoRead);
+      photoInput.addEventListener("change", async (ev) => {
+        const file = ev.target.files?.[0]; if (!file) { cancelPhotoRead(); return; }
+        const selection = ++photoSelection; photoPending = true;
+        const current = () => selection === photoSelection && router.current === "form";
         const caption = qs("#photo-caption");
         if (caption) caption.textContent = "Processing photo…";
         try {
-          setFormPhoto(await photoFromFile(file));
+          const photo = await photoFromFile(file);
+          if (!current()) return;
+          setFormPhoto(photo);
         } catch (err) {
+          if (!current()) return;
           console.error(err);
-          setFormPhoto(formPhoto); // restore caption
+          setFormPhoto(formPhoto);
           toast("Couldn't read that image.", { err: true });
+        } finally {
+          if (selection === photoSelection) { photoPending = false; photoInput.value = ""; }
         }
-        ev.target.value = "";
       });
-      qs("#photo-remove-btn").addEventListener("click", () => setFormPhoto(""));
+      qs("#photo-remove-btn").addEventListener("click", () => { cancelPhotoRead(); setFormPhoto(""); });
 
       qs("#cancel-btn").addEventListener("click", () => router.go("list"));
       qs("#delete-btn").addEventListener("click", () => {
         const id = qs("#entry-id").value; if (!id) return;
         const e = store.byId(id); if (!e) return;
         if (confirm(`Delete "${e.name}"? This cannot be undone.`)) {
-          store.remove(id); toast("Entry deleted."); router.go("list");
+          if (!store.remove(id)) return;
+          toast("Entry deleted."); router.go("list");
         }
       });
     }
@@ -2212,8 +2233,14 @@
         const c = prompt('Type "ERASE" to confirm:');
         if (c !== "ERASE") { toast("Erase cancelled."); return; }
         cancelImport();
-        store.wipe();
-        notebookStore.wipe();
+        try {
+          saveRecoveredJournal([], [], null);
+          autoBackup.capture();
+        } catch (err) {
+          console.error(err);
+          toast(err.code === "RECOVERY_ROLLBACK_FAILED" ? err.message : "Storage could not erase the journal. Your previous journal is unchanged.", { err: true, ms: 4200 });
+          return;
+        }
         toast("Journal erased.");
         router.go("list");
       });

@@ -2,7 +2,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 (async()=>{
- const root=path.resolve(__dirname,'..');
+ const root=path.resolve(__dirname,'..'),width=Number(process.env.VIEWPORT_WIDTH||390);
  const server=http.createServer((req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
   const file=path.resolve(root,pathname==='/'?'index.html':pathname.slice(1));
@@ -13,7 +13,7 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
  let browser;
  try{
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
-  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
   await context.route('https://fonts.**',route=>route.abort());
   const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.locator('[data-nav="form"]').first().click();
@@ -50,6 +50,6 @@ const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
   await page.locator('#filters-menu').waitFor({state:'visible'});await page.keyboard.press('Escape');await page.locator('#filters-menu').waitFor({state:'hidden'});
   assert.equal(await page.locator('#filters-toggle').evaluate(e=>e===document.activeElement),true);
   await context.close();
-  console.log('Matcha390x844 keyboard: rating Space/arrows/fractional steps/checked state/single tab stop; backup dialog keyboard open, focus containment, Escape/Close focus return; filter Escape passed.');
+  console.log('Matcha'+width+'x844 keyboard: rating Space/arrows/fractional steps/checked state/single tab stop; backup dialog keyboard open, focus containment, Escape/Close focus return; filter Escape passed.');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
 })().catch(e=>{console.error(e);process.exitCode=1});
