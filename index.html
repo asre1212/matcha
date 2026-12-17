@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <!-- ============ PWA / iOS meta ============ -->
-  <meta name="app-version" content="1.5.10" />
+  <meta name="app-version" content="1.6.0" />
   <meta name="theme-color" content="#F9F8F6" />
   <meta name="color-scheme" content="light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -910,6 +910,31 @@
       .entry-card__name { font-size: 1.35rem; }
     }
 
+
+    .detail__name, .detail__company, .detail__body, .entry-card__name { overflow-wrap: anywhere; }
+
+    /* Open journal spread: paired tasting cards and a photo beside the tasting record. */
+    @media (min-width: 37.5rem) {
+      .view { max-width: 1080px; }
+      .masthead__row { max-width: 1080px; margin-inline: auto; }
+      .entries { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); column-gap: 1.5rem; }
+      .entry-card { min-width: 0; padding-block: 1rem; }
+      .entry-card__media img { width: 80px; height: 96px; }
+      .entry-card__name { overflow-wrap: anywhere; }
+      .entry-card__top { flex-wrap: wrap; }
+      .detail:has(.detail__photo) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 1.75rem; align-items: start; }
+      .detail > * { min-width: 0; overflow-wrap: anywhere; }
+      .detail__eyebrow, .detail__name, .detail__company, .detail__actions { grid-column: 1 / -1; }
+      .detail__photo { grid-column: 1; grid-row: 4 / span 4; }
+      .detail__photo img { max-height: 560px; object-fit: contain; }
+      .detail:has(.detail__photo) .detail__specs,
+      .detail:has(.detail__photo) .detail__section { grid-column: 2; }
+      .detail__specs { grid-template-columns: minmax(0, 1fr); }
+      .detail__body { max-width: 65ch; }
+      .detail:not(:has(.detail__photo)) .detail__specs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .detail__actions .btn, .form__actions .btn { min-height: 44px; }
+      .form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 <link rel="stylesheet" href="assistant-inbox.css?v=1">
 <script src="assistant-inbox-core.js?v=1"></script>
@@ -1243,7 +1268,7 @@
   (() => {
     "use strict";
 
-    const APP_VERSION = "1.5.10";    /* MUST match <meta name="app-version"> above */
+    const APP_VERSION = "1.6.0";    /* MUST match <meta name="app-version"> above */
     const STORAGE_KEY = "matcha:journal:v1";
     const VIEWS = ["list", "detail", "form", "settings", "notebook"];
     const GRADES = { ceremonial: "Ceremonial", premium: "Premium", culinary: "Culinary" };
